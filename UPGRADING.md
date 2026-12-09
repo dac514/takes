@@ -15,8 +15,89 @@ project, or follow its steps by hand. These rules apply to every entry:
   `git clone --depth 1 https://github.com/dac514/reslop.git /tmp/reslop`
 - Diff each kit file with your copy before replacing it. If your project changed it,
   merge instead of overwriting it.
-- Skip an entry whose changes your project already has.
+- Skip an entry whose changes your project already has, unless the entry says to apply
+  it again.
 - Run the checks the entry names. An assistant shows you the diff before committing.
+
+## 2026-12: folder modules (src/x/init.lua)
+
+**The problem.** `require "src.x"` can load `src/x/init.lua`, but only through a
+`?/init.lua` pattern in `package.path`. The kit's `main.lua` added only `<bundle>/?.lua`,
+so Renoise reports "module 'src.x' not found" for a folder module. Two things hide the
+error while you develop:
+
+- `just test` adds `<bundle>/?/init.lua` itself, so the tests pass.
+- Tools inherit the `LUA_PATH` environment variable, and Renoise runs a tool with its
+  folder as the current folder. If `LUA_PATH` contains `./?/init.lua` (`.\?\init.lua` on
+  Windows), the module loads.
+
+Your tool is affected if it has an `init.lua` under `src/`. Files in subfolders, such as
+`src/core/bytes.lua` loaded by `require "src.core.bytes"`, are not affected.
+
+**The fix.** ReSlop's `main.lua` adds `<bundle>/?/init.lua` to `package.path` as well. The
+new `tests/module_path_test.lua` checks that `main.lua` and `just test` use the same
+patterns.
+
+**Steps:**
+
+1. In `<Id>.xrnx/main.lua`, make the `package.path` line and the comment above it match
+   ReSlop's `main.lua`.
+   ```sh
+   grep -n -B3 '^package.path' /tmp/reslop/*.xrnx/main.lua
+   ```
+2. Copy the new test from ReSlop.
+   ```sh
+   cp /tmp/reslop/tests/module_path_test.lua tests/
+   ```
+3. In `CLAUDE.md`, replace the bullet that starts with "Relative `require` resolves only
+   while `main.lua` is loading" with ReSlop's bullet that starts with "Renoise runs a
+   tool's code".
+4. Run `just check` and `just test`. If your tool has an `init.lua` under `src/`, run
+   `just reload` and open its dialog.
+
+**Prompt:** `Apply the "2026-12: folder modules (src/x/init.lua)" entry of https://github.com/dac514/reslop/blob/main/UPGRADING.md, following the rules at the top of that page.`
+
+## 2026-12: Renoise 3.5.5 and API reference updates
+
+Apply this entry again whenever ReSlop's `definitions/UPSTREAM.md` names a newer commit
+than yours. Later upstream fixes to the definitions and guide pages land here, not in a
+new entry.
+
+**The problem.** Renoise 3.5.5 fixed several Lua API bugs. Two of them affect projects
+made from ReSlop:
+
+- The kit's `main.lua` set `_AUTO_RELOAD_DEBUG = false` to keep auto-reload off. The 3.5.5
+  release notes say older versions treated any value other than nil as on.
+- 3.5.5 removed the SQLite statement fields `unames`, `uvalues` and `utypes`. Older vendored
+  definitions and guide pages still list them.
+
+Older vendored definitions also describe two `SampleLfoModulationDevice` properties that
+do not exist. The real names are `dephase` and `amplitude`, not `phase` and `amount`.
+
+**The fix.** ReSlop's `main.lua` no longer sets `_AUTO_RELOAD_DEBUG`, so it is nil and off
+in every Renoise version. `just update-defs` brings in the newest definitions and guide
+pages. While upstream lacks a fix, ReSlop's `CLAUDE.md` carries a temporary note about it.
+The API version is still 6.2.
+
+**Steps:**
+
+1. In `<Id>.xrnx/main.lua`, delete the line `_AUTO_RELOAD_DEBUG = false`. Keep it if your
+   project sets the global to `true` on purpose. Copy the comment above it from ReSlop's
+   `main.lua`.
+2. Refresh the vendored definitions and guide pages.
+   ```sh
+   just update-defs
+   ```
+3. In `CLAUDE.md`, make the "API knowledge" section and the `_AUTO_RELOAD_DEBUG` bullet
+   under "Renoise facts learned while building this kit" match ReSlop's copy. Keep your own
+   notes. This adds or removes ReSlop's temporary notes.
+4. Search your own code for the removed and renamed names, and replace them.
+   ```sh
+   grep -rnE 'unames|uvalues|utypes|\.phase\b|\.amount\b' <Id>.xrnx/src
+   ```
+5. Run `just check` and `just test`.
+
+**Prompt:** `Apply the "2026-12: Renoise 3.5.5 and API reference updates" entry of https://github.com/dac514/reslop/blob/main/UPGRADING.md, following the rules at the top of that page.`
 
 ## 2026-11: shorter CLAUDE.md
 
